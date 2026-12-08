@@ -1,35 +1,27 @@
 <?php
-session_start();
 
-$currentStep = isset($_GET['step']) ? $_GET['step'] : 1;
+if (session_status() === PHP_SESSION_NONE) {
+  session_start();
+}
 
-if (file_exists("../config.php")) {
-  echo '<meta http-equiv="refresh" content="0; url=../" />';
+$currentStep = isset($_GET['step']) ? (int) $_GET['step'] : 1;
+if ($currentStep < 1 || $currentStep > 5) {
+  $currentStep = 1;
+}
+
+if (file_exists(__DIR__ . '/../config.php') && $currentStep !== 5) {
+  header('Location: ../');
   exit;
 }
 
-require_once "libs/Encryption.php";
-require_once "functions.php";
+require_once __DIR__ . '/functions.php';
 
-$encryption = new Encryption();
+$stepFiles = [
+  1 => __DIR__ . '/steps/step1_welcome.php',
+  2 => __DIR__ . '/steps/step2_requirements.php',
+  3 => __DIR__ . '/steps/step3_database.php',
+  4 => __DIR__ . '/steps/step4_siteconfig.php',
+  5 => __DIR__ . '/steps/step5_finish.php',
+];
 
-switch ($currentStep) {
-  case 1:
-    include 'steps/step1_welcome.php';
-    break;
-  case 2:
-    include 'steps/step2_requirements.php';
-    break;
-  case 3:
-    include 'steps/step3_database.php';
-    break;
-  case 4:
-    include 'steps/step4_siteconfig.php';
-    break;
-  case 5:
-    include 'steps/step5_finish.php';
-    break;
-  default:
-    include 'steps/step1_welcome.php';
-    break;
-}
+include $stepFiles[$currentStep];

@@ -1,7 +1,30 @@
-<?php include 'includes/header.php'; ?>
+<?php include __DIR__ . '/../includes/header.php'; ?>
 
-<h2>Bienvenido al asistente de instalación</h2>
-<p>Este asistente lo guiará a través del proceso de instalación de la aplicación.</p>
-<a href="index.php?step=2" class="btn btn-primary">Comenzar</a>
+<h1 class="card-title">Bienvenido a short-link</h1>
+<p class="card-subtitle">
+  Este asistente configurará tu acortador de enlaces en menos de un minuto.
+</p>
 
-<?php include 'includes/footer.php'; ?>
+<ul class="feature-list">
+  <li>
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+    <span>Verificación de versión de PHP, extensiones y permisos de escritura.</span>
+  </li>
+  <li>
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+    <span>Conexión y creación automática de tablas en MySQL.</span>
+  </li>
+  <li>
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+    <span>Configuración del sitio y cuenta de administrador.</span>
+  </li>
+</ul>
+
+<div class="actions actions-end">
+  <a href="index.php?step=2" class="btn btn-primary">
+    Comenzar
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+  </a>
+</div>
+
+<?php include __DIR__ . '/../includes/footer.php'; ?>

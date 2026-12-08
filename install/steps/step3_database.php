@@ -1,69 +1,94 @@
 <?php
 
-if ($_SERVER['REQUEST_METHOD'] == 'POST') {
-  $db_host = $_POST['db_host'];
-  $db_name = $_POST['db_name'];
-  $db_user = $_POST['db_user'];
-  $db_pass = $_POST['db_pass'];
+$db_host       = (string) ($_SESSION['db_host'] ?? 'localhost');
+$db_name       = (string) ($_SESSION['db_name'] ?? 'short_link');
+$db_user       = (string) ($_SESSION['db_user'] ?? 'root');
+$db_pass       = (string) ($_SESSION['db_pass'] ?? '');
+$error_message = '';
 
-  // Mensaje de error
-  $error_message = '';
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+  $db_host = trim((string) ($_POST['db_host'] ?? ''));
+  $db_name = trim((string) ($_POST['db_name'] ?? ''));
+  $db_user = trim((string) ($_POST['db_user'] ?? ''));
+  $db_pass = (string) ($_POST['db_pass'] ?? '');
 
-  try {
-    $pdo = new PDO("mysql:host=$db_host;dbname=$db_name", $db_user, $db_pass);
-    $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+  if ($db_host === '' || $db_name === '' || $db_user === '') {
+    $error_message = 'Completa el host, nombre de base de datos y usuario.';
+  } else {
+    try {
+      $pdo = new PDO(
+        "mysql:host={$db_host};dbname={$db_name};charset=utf8mb4",
+        $db_user,
+        $db_pass,
+        [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]
+      );
 
-    // Guarda la configuración en la sesión
-    $_SESSION['db_host'] = $db_host;
-    $_SESSION['db_name'] = $db_name;
-    $_SESSION['db_user'] = $db_user;
-    $_SESSION['db_pass'] = $db_pass;
+      $_SESSION['db_host'] = $db_host;
+      $_SESSION['db_name'] = $db_name;
+      $_SESSION['db_user'] = $db_user;
+      $_SESSION['db_pass'] = $db_pass;
 
-    // Redirige al siguiente paso
-    header('Location: index.php?step=4');
-    exit;
-  } catch (PDOException $e) {
-    // Determina el tipo de error y proporciona un mensaje adecuado
-    if ($e->getCode() === 1049) {
-      $error_message = "El nombre de la base de datos no existe. Por favor, verifica que el nombre sea correcto.";
-    } elseif ($e->getCode() === 1045) {
-      $error_message = "Nombre de usuario o contraseña incorrectos. Por favor, verifica tus credenciales.";
-    } elseif ($e->getCode() === 2002) {
-      $error_message = "No se puede conectar al servidor de base de datos. Verifica el host y asegúrate de que el servidor esté en funcionamiento.";
-    } else {
-      $error_message = "No se puede conectar a la base de datos. Error: " . $e->getMessage();
+      header('Location: index.php?step=4');
+      exit;
+    } catch (PDOException $e) {
+      $code = (int) $e->getCode();
+      if ($code === 1049) {
+        $error_message = 'La base de datos indicada no existe. Créala primero en MySQL e inténtalo de nuevo.';
+      } elseif ($code === 1045) {
+        $error_message = 'Usuario o contraseña de MySQL incorrectos.';
+      } elseif ($code === 2002) {
+        $error_message = 'No se pudo conectar al servidor MySQL. Verifica el host y que el servicio esté activo.';
+      } else {
+        $error_message = 'Error de conexión: ' . $e->getMessage();
+      }
     }
   }
 }
+
+include __DIR__ . '/../includes/header.php';
 ?>
 
-<?php include 'includes/header.php'; ?>
+<h1 class="card-title">Base de datos</h1>
+<p class="card-subtitle">Ingresa las credenciales de tu servidor MySQL para almacenar enlaces y analítica.</p>
 
-<h2>Configuración de la Base de Datos</h2>
-
-<form method="post">
-  <div class="mb-3">
-    <label class="form-label">Host de la Base de Datos:</label>
-    <input class="form-control" type="text" name="db_host" value="localhost" required>
-  </div>
-  <div class="mb-3">
-    <label class="form-label">Nombre de la Base de Datos:</label>
-    <input class="form-control" type="text" name="db_name" value="php-start" required>
-  </div>
-  <div class="mb-3">
-    <label class="form-label">Usuario de la Base de Datos:</label>
-    <input class="form-control" type="text" name="db_user" value="root" required>
-  </div>
-  <div class="mb-3">
-    <label class="form-label">Contraseña de la Base de Datos:</label>
-    <input class="form-control" type="password" name="db_pass" value="">
-  </div>
-
-  <button class="btn btn-primary">Siguiente</button>
-</form>
-
-<?php if (isset($error_message)): ?>
-  <p class="alert alert-danger"><?= $error_message ?></p>
+<?php if ($error_message !== ''): ?>
+  <div class="alert alert-danger"><?= e($error_message) ?></div>
 <?php endif; ?>
 
-<?php include 'includes/footer.php'; ?>
+<form method="post" data-install-form>
+  <div class="form-row">
+    <div class="form-group">
+      <label class="form-label" for="db_host">Host</label>
+      <input class="form-input" id="db_host" type="text" name="db_host" value="<?= e($db_host) ?>" placeholder="localhost" required>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label" for="db_name">Nombre de la base de datos</label>
+      <input class="form-input" id="db_name" type="text" name="db_name" value="<?= e($db_name) ?>" placeholder="short_link" required>
+    </div>
+  </div>
+
+  <div class="form-row">
+    <div class="form-group">
+      <label class="form-label" for="db_user">Usuario</label>
+      <input class="form-input" id="db_user" type="text" name="db_user" value="<?= e($db_user) ?>" placeholder="root" required>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label" for="db_pass">Contraseña</label>
+      <div class="input-wrap">
+        <input class="form-input" id="db_pass" type="password" name="db_pass" value="<?= e($db_pass) ?>" autocomplete="new-password">
+        <button type="button" class="password-toggle" data-toggle-password="db_pass" aria-label="Mostrar contraseña" title="Mostrar contraseña">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div class="actions">
+    <a href="index.php?step=2" class="btn btn-ghost">Atrás</a>
+    <button type="submit" class="btn btn-primary" data-loading="Conectando...">Probar y continuar</button>
+  </div>
+</form>
+
+<?php include __DIR__ . '/../includes/footer.php'; ?>

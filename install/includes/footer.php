@@ -1,11 +1,13 @@
-</div>
-</div>
-</div>
-</div>
+      </main>
 
-</div>
+      <footer class="installer-footer">
+        short-link &middot; Paso <?= (int) $currentStep ?> de 5
+      </footer>
 
-<script src="assets/js/bootstrap.min.js"></script>
+    </div>
+  </div>
+
+  <script src="assets/js/installer.js"></script>
 </body>
 
 </html>

@@ -1,36 +1,46 @@
 <?php
-function generarCadenaAleatoria($tipo = 'mixto', $mayusculas = false, $longitud = 8, $incluirEspeciales = false) {
+
+function e($value): string {
+  return htmlspecialchars((string) ($value ?? ''), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+}
+
+function generarCadenaAleatoria(string $tipo = 'mixto', bool $mayusculas = false, int $longitud = 24, bool $incluirEspeciales = false): string {
   $numeros          = '0123456789';
   $letrasMinusculas = 'abcdefghijklmnopqrstuvwxyz';
   $letrasMayusculas = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
-  $especiales       = '!@#$%^&*()-_=+[]{}|;:,.<>?';
+  $especiales       = '!@#%^&*()-_=+[]{}|;:,.?';
 
-  $caracteres = '';
-
-  // Definir los caracteres a usar según el tipo
-  if ($tipo == 'numeros') {
+  if ($tipo === 'numeros') {
     $caracteres = $numeros;
-  } elseif ($tipo == 'letras') {
-    $caracteres = $letrasMinusculas;
+  } elseif ($tipo === 'letras') {
+    $caracteres = $mayusculas ? $letrasMinusculas . $letrasMayusculas : $letrasMinusculas;
   } else {
-    $caracteres = $numeros . $letrasMinusculas;
+    $caracteres = $numeros . $letrasMinusculas . ($mayusculas ? $letrasMayusculas : '');
   }
 
-  // Convertir a mayúsculas si se requiere
-  if ($mayusculas) {
-    $caracteres = strtoupper($caracteres);
-  }
-
-  // Incluir caracteres especiales si se requiere
   if ($incluirEspeciales) {
     $caracteres .= $especiales;
   }
 
-  // Generar la cadena aleatoria
-  $cadena = '';
+  $maxIndex = strlen($caracteres) - 1;
+  $cadena   = '';
   for ($i = 0; $i < $longitud; $i++) {
-    $cadena .= $caracteres[rand(0, strlen($caracteres) - 1)];
+    $cadena .= $caracteres[random_int(0, $maxIndex)];
   }
 
   return $cadena;
+}
+
+function detectBaseUrl(): string {
+  $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+    || (isset($_SERVER['SERVER_PORT']) && (int) $_SERVER['SERVER_PORT'] === 443);
+  $scheme  = $isHttps ? 'https' : 'http';
+  $host    = $_SERVER['HTTP_HOST'] ?? ($_SERVER['SERVER_NAME'] ?? 'localhost');
+
+  // Quitar /install del path actual
+  $scriptDir = str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '/install/index.php'));
+  $basePath  = preg_replace('#/install/?$#', '', $scriptDir);
+  $basePath  = rtrim((string) $basePath, '/');
+
+  return $scheme . '://' . $host . $basePath;
 }
