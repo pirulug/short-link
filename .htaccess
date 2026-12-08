@@ -1,5 +1,9 @@
 RewriteEngine On
-RewriteRule ^([a-z0-9A-Z]{6})$ link.php?short=$1
+
+# Redirigir enlaces cortos válidos sin interferir con archivos o carpetas reales
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^([a-zA-Z0-9]{4,50})$ link.php?short=$1 [L,QSA]
 
 # Proteger el archivo .htaccess
 <Files ".htaccess">
@@ -9,17 +13,17 @@ RewriteRule ^([a-z0-9A-Z]{6})$ link.php?short=$1
 # Evitar la exploración de directorios
 Options -Indexes
 
-# Evitar el acceso directo a los archivos .view.php
-<FilesMatch "\.view\.php$">
+# Evitar el acceso directo a las vistas y plantillas
+<FilesMatch "\.(view\.php|partial\.php|tpl|sql|log)$">
     Require all denied
 </FilesMatch>
 
-# Proteger los archivos de configuración de PHP (por ejemplo, config.php, settings.php, etc.)
-<FilesMatch "(config.php|config.example.php)$">
+# Proteger archivos de configuración
+<FilesMatch "^(config\.php|config\.example\.php)$">
     Require all denied
 </FilesMatch>
 
-# Evitar el acceso a archivos sensibles (ej. README, LICENSE, etc.)
+# Evitar el acceso a archivos sensibles y documentación
 <FilesMatch "^(README|LICENSE|CHANGELOG|UPGRADE).*$">
     Require all denied
 </FilesMatch>

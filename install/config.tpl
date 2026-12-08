@@ -13,8 +13,8 @@
 |                                     
 | Author        : Pirulug
 | Author URI    : https://github.com/pirulug
-| Project       : PhpInstaller
-| Version       : 0.0.0
+| Project       : short-link
+| Version       : 1.0.0
 | License       : MIT
 ---------------------------------------------------------------------*/
 

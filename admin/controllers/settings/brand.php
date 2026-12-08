@@ -1,42 +1,39 @@
 <?php
 
-require_once "../../core.php";
+require_once __DIR__ . '/../../core.php';
 
-$accessControl->require_login(SITE_URL_ADMIN . "/controllers/login.php");
-$accessControl->check_access([1], SITE_URL . "/404.php");
+$accessControl->require_login(SITE_URL_ADMIN . '/controllers/login.php');
+$accessControl->check_access([1], SITE_URL . '/404.php');
 
-// Saber si existe el METHOD POST
-if ($_SERVER['REQUEST_METHOD'] == 'POST') {
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   $uploadsPath = BASE_DIR . '/uploads/site/';
 
-  $st_favicon   = uploadSiteImage('st_favicon', $_POST['st_favicon_save'], $uploadsPath);
-  $st_whitelogo = uploadSiteImage('st_whitelogo', $_POST['st_whitelogo_save'], $uploadsPath);
-  $st_darklogo  = uploadSiteImage('st_darklogo', $_POST['st_darklogo_save'], $uploadsPath);
+  $st_favicon   = uploadSiteImage('st_favicon', (string) ($_POST['st_favicon_save'] ?? ''), $uploadsPath);
+  $st_whitelogo = uploadSiteImage('st_whitelogo', (string) ($_POST['st_whitelogo_save'] ?? ''), $uploadsPath);
+  $st_darklogo  = uploadSiteImage('st_darklogo', (string) ($_POST['st_darklogo_save'] ?? ''), $uploadsPath);
 
-  $query = "UPDATE brand SET
+  $query = 'UPDATE brand SET
             st_favicon = :st_favicon,
             st_whitelogo = :st_whitelogo,
-            st_darklogo = :st_darklogo";
+            st_darklogo = :st_darklogo';
 
   $statement = $connect->prepare($query);
-  $statement->bindParam(':st_favicon', $st_favicon);
-  $statement->bindParam(':st_whitelogo', $st_whitelogo);
-  $statement->bindParam(':st_darklogo', $st_darklogo);
-  $statement->execute();
+  $statement->execute([
+    ':st_favicon'   => $st_favicon,
+    ':st_whitelogo' => $st_whitelogo,
+    ':st_darklogo'  => $st_darklogo,
+  ]);
 
-  $messageHandler->addMessage("Se actualizo las imagenes de manera correcta", "success");
-  header('Location: ' . $_SERVER['HTTP_REFERER']);
+  $log->logAction($_SESSION['user_id'], 'Brand', 'Imágenes de marca actualizadas.');
+  $messageHandler->success('Se actualizaron las imágenes correctamente.', 'toast');
+  header('Location: brand.php');
   exit();
 }
 
-// Obtener datos
-$querySelect = "SELECT * FROM brand";
-$brand       = $connect->query($querySelect)->fetch(PDO::FETCH_OBJ);
+$brand = $connect->query('SELECT * FROM brand LIMIT 1')->fetch(PDO::FETCH_OBJ);
 
 /* ========== Theme config ========= */
-$theme_title = "Brand";
-$theme_path  = "brand";
-// $theme_scripts = ["pages/dashboard.js"];
-// $theme_styles = ["pages/dashboard.css"];
-include BASE_DIR_ADMIN . "/views/settings/brand.view.php";
+$theme_title = 'Marca y logotipos';
+$theme_path  = 'brand';
+include BASE_DIR_ADMIN . '/views/settings/brand.view.php';
 /* ================================= */

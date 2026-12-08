@@ -1,49 +1,48 @@
 <?php
 
-require_once "../../core.php";
+require_once __DIR__ . '/../../core.php';
 
-$accessControl->require_login(SITE_URL_ADMIN . "/controllers/login.php");
-$accessControl->check_access([1, 2], SITE_URL . "/404.php");
+$accessControl->require_login(SITE_URL_ADMIN . '/controllers/login.php');
+$accessControl->check_access([1, 2], SITE_URL . '/404.php');
 
+$title = '';
+$link  = '';
 
-if ($_SERVER['REQUEST_METHOD'] == 'POST') {
-  $title = cleardata($_POST["title"]);
-  $link  = cleardata($_POST["link"]);
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+  $title = cleardata($_POST['title'] ?? '');
+  $link  = trim((string) ($_POST['link'] ?? ''));
 
-  // Validación del título
-  if (empty($title)) {
-    $messageHandler->addMessage("El título no debe estar vacío.", "danger");
+  if ($title === '') {
+    $messageHandler->error('El título no debe estar vacío.');
   }
 
-  // Validación del link
-  if (empty($link)) {
-    $messageHandler->addMessage("El enlace no debe estar vacío.", "danger");
-  } elseif (!filter_var($link, FILTER_VALIDATE_URL)) {
-    $messageHandler->addMessage("El enlace no es válido. Por favor, ingresa una URL correcta.", "danger");
+  if ($link === '') {
+    $messageHandler->error('El enlace no debe estar vacío.');
+  } elseif (!isValidHttpUrl($link)) {
+    $messageHandler->error('El enlace no es válido. Debe comenzar con http:// o https://.');
   }
-
-  // Enlace corto
-  $short = getUniqueHash($connect);
 
   if (!$messageHandler->hasMessagesOfType('danger')) {
-    $query = "INSERT INTO links (title, link, short) VALUES (:title, :link, :short)";
-    $stmt  = $connect->prepare($query);
-    $stmt->bindParam(":title", $title);
-    $stmt->bindParam(":link", $link);
-    $stmt->bindParam(":short", $short);
+    $short = getUniqueHash($connect);
+
+    $stmt = $connect->prepare('INSERT INTO links (title, link, short) VALUES (:title, :link, :short)');
+    $stmt->bindValue(':title', $title, PDO::PARAM_STR);
+    $stmt->bindValue(':link', $link, PDO::PARAM_STR);
+    $stmt->bindValue(':short', $short, PDO::PARAM_STR);
 
     if ($stmt->execute()) {
-      $messageHandler->addMessage("El nuevo link se insertó correctamente.", "success");
-      header("Location: list.php");
+      $log->logAction($_SESSION['user_id'], 'Crear enlace', "Enlace corto creado: {$short}");
+      $messageHandler->success('El nuevo enlace se creó correctamente.', 'toast');
+      header('Location: list.php');
       exit();
-    } else {
-      $messageHandler->addMessage("Hubo un error al intentar insertar el nuevo link.", "danger");
     }
+
+    $messageHandler->error('Hubo un error al intentar insertar el nuevo enlace.');
   }
 }
 
 /* ========== Theme config ========= */
-$theme_title = "Nuevo Link";
-$theme_path  = "link-new";
-include BASE_DIR_ADMIN . "/views/links/new.view.php";
+$theme_title = 'Nuevo enlace';
+$theme_path  = 'link-new';
+include BASE_DIR_ADMIN . '/views/links/new.view.php';
 /* ================================= */

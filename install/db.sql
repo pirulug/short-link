@@ -11,9 +11,10 @@ CREATE TABLE `links` (
   `title` varchar(250) CHARACTER SET utf8mb3 COLLATE utf8mb3_spanish_ci DEFAULT NULL,
   `link` text COLLATE utf8mb3_spanish_ci,
   `short` varchar(50) COLLATE utf8mb3_spanish_ci DEFAULT NULL,
-  `created_at` timestamp NULL DEFAULT (now()),
-  PRIMARY KEY (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_spanish_ci;
+  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `idx_links_short` (`short`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_spanish_ci;
 
 CREATE TABLE `settings` (
   `st_sitename` varchar(150) CHARACTER SET utf8mb4 COLLATE utf8mb4_spanish_ci DEFAULT NULL,
@@ -25,7 +26,7 @@ CREATE TABLE `settings` (
   `st_description` mediumtext CHARACTER SET utf8mb4 COLLATE utf8mb4_spanish_ci
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_spanish_ci;
 
-INSERT INTO `settings` (st_sitename, st_facebook, st_twitter, st_instagram, st_youtube, st_keywords, st_description) VALUES ('PiruShort', 'https://facebook.com/', 'https://twitter.com/', 'https://www.instagram.com/', 'https://www.youtube.com/', 'phpstart, php, css, js, html, bootstrap', 'PiruShort by Pirulug');
+INSERT INTO `settings` (st_sitename, st_facebook, st_twitter, st_instagram, st_youtube, st_keywords, st_description) VALUES ('short-link', 'https://facebook.com/', 'https://twitter.com/', 'https://www.instagram.com/', 'https://www.youtube.com/', 'short-link, acortador, url, php, mysql, bootstrap', 'short-link - Acortador de enlaces por Pirulug');
 
 CREATE TABLE `telemetry` (
   `id` int NOT NULL AUTO_INCREMENT,
@@ -37,9 +38,10 @@ CREATE TABLE `telemetry` (
   `operating_system` varchar(100) COLLATE utf8mb3_spanish_ci NOT NULL,
   `browser` varchar(100) COLLATE utf8mb3_spanish_ci NOT NULL,
   `access_time` datetime NOT NULL,
-  `referer` varchar(512) COLLATE utf8mb3_spanish_ci DEFAULT 'Direct',
-  PRIMARY KEY (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_spanish_ci;
+  `referer` varchar(512) COLLATE utf8mb4_spanish_ci DEFAULT 'Direct',
+  PRIMARY KEY (`id`),
+  KEY `idx_telemetry_short_time` (`short_link`, `access_time`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_spanish_ci;
 
 CREATE TABLE `users` (
   `user_id` int NOT NULL AUTO_INCREMENT,

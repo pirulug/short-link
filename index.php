@@ -1,8 +1,6 @@
 <?php
 
-require_once "core.php";
+require_once __DIR__ . '/core.php';
 
-header("Location: ". SITE_URL_ADMIN);
-
-$pageTitle="Home";
-include "views/index.view.php";
+header('Location: ' . SITE_URL_ADMIN);
+exit();

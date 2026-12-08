@@ -5,16 +5,9 @@ class Encryption {
   private string $secretKey;
   private string $secretIv;
 
-  /**
-   * Constructor to initialize encryption settings.
-   *
-   * @param string $method The encryption method (default is 'AES-256-CBC').
-   * @param string $secretKey The secret key for encryption (default is a pre-defined key).
-   * @param string $secretIv The initialization vector for encryption (default is a pre-defined IV).
-   */
   public function __construct(
     string $method = 'AES-256-CBC',
-    string $secretKey = '$STARTPHP@2024PIRU',
+    string $secretKey = '$SHORTLINK@2026PIRU',
     string $secretIv = '456232132132432234132'
   ) {
     $this->method    = $method;
@@ -23,11 +16,9 @@ class Encryption {
   }
 
   /**
-   * Encrypt a string using the specified method.
+   * Encripta una cadena usando el método configurado.
    *
-   * @param string $string The string to encrypt.
-   * @return string The encrypted string.
-   * @throws Exception If encryption fails.
+   * @throws Exception
    */
   public function encrypt(string $string): string {
     $encrypted = openssl_encrypt($string, $this->method, $this->secretKey, 0, $this->secretIv);
@@ -40,19 +31,76 @@ class Encryption {
   }
 
   /**
-   * Decrypt a string using the specified method.
+   * Desencripta una cadena encriptada previamente.
    *
-   * @param string $string The encrypted string.
-   * @return string The decrypted string.
-   * @throws Exception If decryption fails.
+   * @throws Exception
    */
   public function decrypt(string $string): string {
-    $decrypted = openssl_decrypt(base64_decode($string), $this->method, $this->secretKey, 0, $this->secretIv);
+    $decoded = base64_decode($string, true);
+    if ($decoded === false) {
+      throw new Exception('Decryption failed.');
+    }
+
+    $decrypted = openssl_decrypt($decoded, $this->method, $this->secretKey, 0, $this->secretIv);
 
     if ($decrypted === false) {
       throw new Exception('Decryption failed.');
     }
 
     return $decrypted;
+  }
+
+  /**
+   * Desencripta devolviendo null en caso de cadena inválida o manipulada.
+   */
+  public function safeDecrypt(?string $string): ?string {
+    if ($string === null || $string === '') {
+      return null;
+    }
+
+    try {
+      return $this->decrypt($string);
+    } catch (Throwable $e) {
+      return null;
+    }
+  }
+
+  /**
+   * Genera un hash seguro de contraseña usando password_hash.
+   */
+  public function hashPassword(string $plainPassword): string {
+    return password_hash($plainPassword, PASSWORD_DEFAULT);
+  }
+
+  /**
+   * Verifica una contraseña soportando tanto password_hash() como el esquema heredado AES.
+   */
+  public function verifyPassword(string $plainPassword, string $storedHash): bool {
+    if ($storedHash === '') {
+      return false;
+    }
+
+    $info = password_get_info($storedHash);
+    if (!empty($info['algo'])) {
+      return password_verify($plainPassword, $storedHash);
+    }
+
+    // Compatibilidad con contraseñas almacenadas con el cifrado heredado
+    try {
+      return hash_equals($storedHash, $this->encrypt($plainPassword));
+    } catch (Throwable $e) {
+      return false;
+    }
+  }
+
+  /**
+   * Indica si una contraseña almacenada debe actualizarse a password_hash().
+   */
+  public function needsPasswordRehash(string $storedHash): bool {
+    $info = password_get_info($storedHash);
+    if (empty($info['algo'])) {
+      return true;
+    }
+    return password_needs_rehash($storedHash, PASSWORD_DEFAULT);
   }
 }

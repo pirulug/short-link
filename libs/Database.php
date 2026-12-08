@@ -1,25 +1,27 @@
 <?php
-class Database {
-  private $connection;
 
-  public function __construct($host, $name, $user, $pass) {
+class Database {
+  private ?PDO $connection = null;
+
+  public function __construct(string $host, string $name, string $user, string $pass) {
     $this->connect($host, $name, $user, $pass);
   }
 
-  private function connect($host, $name, $user, $pass) {
+  private function connect(string $host, string $name, string $user, string $pass): void {
     try {
-      $this->connection = new PDO(
-        "mysql:host=$host;dbname=$name;charset=utf8",
-        $user,
-        $pass
-      );
-      $this->connection->exec("SET CHARACTER SET utf8");
+      $dsn = "mysql:host={$host};dbname={$name};charset=utf8mb4";
+      $this->connection = new PDO($dsn, $user, $pass, [
+        PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
+        PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_OBJ,
+        PDO::ATTR_EMULATE_PREPARES   => false,
+      ]);
     } catch (PDOException $e) {
-      die("Error de conexión: " . $e->getMessage());
+      error_log('Database connection error: ' . $e->getMessage());
+      $this->connection = null;
     }
   }
 
-  public function getConnection() {
+  public function getConnection(): ?PDO {
     return $this->connection;
   }
 }

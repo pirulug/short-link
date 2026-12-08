@@ -1,75 +1,95 @@
 <?php
 
-require_once "../core.php";
+require_once __DIR__ . '/../core.php';
 
 if ($accessControl->is_user_logged_in()) {
-  header('Location: ' . SITE_URL . '/admin/controllers/dashboard.php');
+  header('Location: ' . SITE_URL_ADMIN . '/controllers/dashboard.php');
   exit();
 }
 
+$cookieOptions = [
+  'expires'  => time() + (86400 * 30),
+  'path'     => '/',
+  'httponly' => true,
+  'samesite' => 'Lax',
+  'secure'   => (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off'),
+];
+
 // Verificar si existe la cookie 'psloggin' y si es válida
-if (isset($_COOKIE['psloggin'])) {
-  $user_id = $encryption->decrypt($_COOKIE['psloggin']);
+if (!empty($_COOKIE['psloggin'])) {
+  $decryptedId = $encryption->safeDecrypt((string) $_COOKIE['psloggin']);
 
-  // Consultar si el usuario existe y está activo
-  $query = "SELECT * FROM users WHERE user_id = :user_id AND user_status = 1 AND user_role IN (1, 2)";
-  $stmt  = $connect->prepare($query);
-  $stmt->bindParam(':user_id', $user_id, PDO::PARAM_INT);
-  $stmt->execute();
+  if ($decryptedId !== null && ctype_digit($decryptedId)) {
+    $stmt = $connect->prepare('SELECT * FROM users WHERE user_id = :user_id AND user_status = 1 AND user_role IN (1, 2) LIMIT 1');
+    $stmt->bindValue(':user_id', (int) $decryptedId, PDO::PARAM_INT);
+    $stmt->execute();
+    $result_cookie = $stmt->fetch(PDO::FETCH_OBJ);
 
-  $result_cookie = $stmt->fetch(PDO::FETCH_OBJ);
+    if ($result_cookie !== false) {
+      session_regenerate_id(true);
+      $_SESSION['signedin']  = true;
+      $_SESSION['user_id']   = (int) $result_cookie->user_id;
+      $_SESSION['user_role'] = (int) $result_cookie->user_role;
+      $_SESSION['user_name'] = $result_cookie->user_name;
 
-  if ($result_cookie !== false) {
-    // Establecer la sesión del usuario
-    $_SESSION['signedin']  = true;
-    $_SESSION['user_id']   = $result_cookie->user_id;
-    $_SESSION['user_role'] = $result_cookie->user_role;
-    $_SESSION['user_name'] = $result_cookie->user_name;
-
-    $log->logAction($_SESSION['user_id'], 'Ingreso', $_SESSION['user_name'] . " ingresó automáticamente con cookie.");
-    header('Location: ' . SITE_URL . '/admin/controllers/dashboard.php');
-    exit();
-  } else {
-    // Si la cookie es inválida, eliminarla
-    setcookie('loggin', '', time() - 3600, "/");
+      $log->logAction($_SESSION['user_id'], 'Ingreso', $_SESSION['user_name'] . ' ingresó automáticamente con cookie.');
+      header('Location: ' . SITE_URL_ADMIN . '/controllers/dashboard.php');
+      exit();
+    }
   }
+
+  // Cookie inválida o usuario inactivo: eliminarla correctamente
+  setcookie('psloggin', '', [
+    'expires'  => time() - 3600,
+    'path'     => '/',
+    'httponly' => true,
+    'samesite' => 'Lax',
+    'secure'   => (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off'),
+  ]);
 }
 
-if ($_SERVER['REQUEST_METHOD'] == 'POST') {
-  $user_name     = cleardata($_POST['user-name']);
-  $user_password = $encryption->encrypt(cleardata($_POST['user-password']));
-  $remember_me   = $_POST['remember-me'];
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+  $user_name     = cleardata($_POST['user-name'] ?? '');
+  $user_password = (string) ($_POST['user-password'] ?? '');
+  $remember_me   = !empty($_POST['remember-me']);
 
-  $query = "SELECT * FROM users WHERE user_name = :user_name AND user_password = :user_password AND user_status = 1 AND user_role IN (1, 2)";
-  $stmt  = $connect->prepare($query);
-  $stmt->bindParam(':user_name', $user_name, PDO::PARAM_STR);
-  $stmt->bindParam(':user_password', $user_password, PDO::PARAM_STR);
+  $stmt = $connect->prepare('SELECT * FROM users WHERE user_name = :user_name AND user_status = 1 AND user_role IN (1, 2) LIMIT 1');
+  $stmt->bindValue(':user_name', $user_name, PDO::PARAM_STR);
   $stmt->execute();
-
   $result_login = $stmt->fetch(PDO::FETCH_OBJ);
 
-  if ($result_login !== false) {
-    $_SESSION['signedin']  = true;
-    $_SESSION['user_id']   = $result_login->user_id;
-    $_SESSION['user_role'] = $result_login->user_role;
-    $_SESSION['user_name'] = $result_login->user_name;
-
-    if (isset($remember_me)) {
-      setcookie('psloggin', $encryption->encrypt($result_login->user_id), time() + (86400 * 30), "/");
+  if ($result_login !== false && $encryption->verifyPassword($user_password, (string) $result_login->user_password)) {
+    // Actualizar hash heredado a password_hash automáticamente
+    if ($encryption->needsPasswordRehash((string) $result_login->user_password)) {
+      $newHash = $encryption->hashPassword($user_password);
+      $upStmt  = $connect->prepare('UPDATE users SET user_password = :password WHERE user_id = :user_id');
+      $upStmt->execute([
+        ':password' => $newHash,
+        ':user_id'  => $result_login->user_id,
+      ]);
     }
 
-    $log->logAction($_SESSION['user_id'], 'Ingreso', $_SESSION['user_name'] . " Ingreso.");
-    $messageHandler->addMessage("Datos correctos", "success");
-    header('Location: ' . SITE_URL . '/admin/controllers/dashboard.php');
+    session_regenerate_id(true);
+    $_SESSION['signedin']  = true;
+    $_SESSION['user_id']   = (int) $result_login->user_id;
+    $_SESSION['user_role'] = (int) $result_login->user_role;
+    $_SESSION['user_name'] = $result_login->user_name;
+
+    if ($remember_me) {
+      setcookie('psloggin', $encryption->encrypt((string) $result_login->user_id), $cookieOptions);
+    }
+
+    $log->logAction($_SESSION['user_id'], 'Ingreso', $_SESSION['user_name'] . ' inició sesión.');
+    $messageHandler->success('Bienvenido, ' . $result_login->user_name . '.', 'toast');
+    header('Location: ' . SITE_URL_ADMIN . '/controllers/dashboard.php');
     exit();
   } else {
-    $messageHandler->addMessage("incorrect login data or access denied", "danger");
+    $messageHandler->error('Credenciales incorrectas o acceso denegado.');
   }
-
 }
 
 /* ========== Theme config ========= */
-$theme_title = "Lista de usuarios";
-$theme_path  = "user-list";
-include BASE_DIR_ADMIN . "/views/login.view.php";
+$theme_title = 'Iniciar sesión';
+$theme_path  = 'login';
+include BASE_DIR_ADMIN . '/views/login.view.php';
 /* ================================= */

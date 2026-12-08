@@ -194,21 +194,27 @@
           </tr>
         </thead>
         <tbody>
-          <?php foreach ($visits as $data): ?>
+          <?php if (empty($visits)): ?>
             <tr>
-              <td><?= $data->access_time ?></td>
-              <td>
-                <small><?= SITE_URL . "/" . $data->short_link ?></small>
-              </td>
-              <td><?= $data->device ?></td>
-              <td><?= $data->operating_system ?></td>
-              <td><?= $data->browser ?></td>
-              <td><?= $data->ip_address ?></td>
-              <td><?= $data->country ?></td>
-              <td><?= $data->city ?></td>
-              <td><small><?= $data->referer ?></small></td>
+              <td colspan="9" class="text-center text-muted py-4">Aún no hay visitas registradas.</td>
             </tr>
-          <?php endforeach; ?>
+          <?php else: ?>
+            <?php foreach ($visits as $data): ?>
+              <tr>
+                <td><?= e($data->access_time) ?></td>
+                <td>
+                  <small><?= e(SITE_URL . '/' . $data->short_link) ?></small>
+                </td>
+                <td><?= e($data->device) ?></td>
+                <td><?= e($data->operating_system) ?></td>
+                <td><?= e($data->browser) ?></td>
+                <td><?= e($data->ip_address) ?></td>
+                <td><?= e($data->country) ?></td>
+                <td><?= e($data->city) ?></td>
+                <td><small><?= e($data->referer) ?></small></td>
+              </tr>
+            <?php endforeach; ?>
+          <?php endif; ?>
         </tbody>
       </table>
     </div>

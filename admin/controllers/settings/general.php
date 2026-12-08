@@ -1,62 +1,59 @@
 <?php
 
-require_once "../../core.php";
+require_once __DIR__ . '/../../core.php';
 
-$accessControl->require_login(SITE_URL_ADMIN . "/controllers/login.php");
-$accessControl->check_access([1], SITE_URL . "/404.php");
+$accessControl->require_login(SITE_URL_ADMIN . '/controllers/login.php');
+$accessControl->check_access([1], SITE_URL . '/404.php');
 
-if ($_SERVER['REQUEST_METHOD'] == 'POST') {
-  $st_sitename    = cleardata($_POST['st_sitename']);
-  $st_description = cleardata($_POST['st_description']);
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+  $st_sitename    = cleardata($_POST['st_sitename'] ?? '');
+  $st_description = cleardata($_POST['st_description'] ?? '');
 
-  $st_keywords = json_decode($_POST['st_keywords'], true);
+  $rawKeywords = (string) ($_POST['st_keywords'] ?? '');
+  $decoded     = json_decode($rawKeywords, true);
 
-  if (is_array($st_keywords)) {
-    $st_keywords_values = array_map(function ($keyword) {
-      return $keyword['value'];
-    }, $st_keywords);
-
+  if (is_array($decoded)) {
+    $st_keywords_values   = array_filter(array_map(fn($k) => cleardata($k['value'] ?? ''), $decoded));
     $st_keywords_imploded = implode(', ', $st_keywords_values);
   } else {
-    $st_keywords_imploded = '';
+    $st_keywords_imploded = cleardata($rawKeywords);
   }
 
-  $st_facebook  = cleardata($_POST['st_facebook']);
-  $st_twitter   = cleardata($_POST['st_twitter']);
-  $st_instagram = cleardata($_POST['st_instagram']);
-  $st_youtube   = cleardata($_POST['st_youtube']);
+  $st_facebook  = cleardata($_POST['st_facebook'] ?? '');
+  $st_twitter   = cleardata($_POST['st_twitter'] ?? '');
+  $st_instagram = cleardata($_POST['st_instagram'] ?? '');
+  $st_youtube   = cleardata($_POST['st_youtube'] ?? '');
 
-  $query = "UPDATE settings SET
-        st_sitename = :st_sitename,
-        st_description = :st_description,
-        st_keywords = :st_keywords,
-        st_facebook = :st_facebook,
-        st_twitter = :st_twitter,
-        st_instagram = :st_instagram,
-        st_youtube = :st_youtube";
+  $query = 'UPDATE settings SET
+            st_sitename = :st_sitename,
+            st_description = :st_description,
+            st_keywords = :st_keywords,
+            st_facebook = :st_facebook,
+            st_twitter = :st_twitter,
+            st_instagram = :st_instagram,
+            st_youtube = :st_youtube';
 
   $stmt = $connect->prepare($query);
+  $stmt->execute([
+    ':st_sitename'    => $st_sitename,
+    ':st_description' => $st_description,
+    ':st_keywords'    => $st_keywords_imploded,
+    ':st_facebook'    => $st_facebook,
+    ':st_twitter'     => $st_twitter,
+    ':st_instagram'   => $st_instagram,
+    ':st_youtube'     => $st_youtube,
+  ]);
 
-  $stmt->bindParam(':st_sitename', $st_sitename);
-  $stmt->bindParam(':st_description', $st_description);
-  $stmt->bindParam(':st_keywords', $st_keywords_imploded);
-  $stmt->bindParam(':st_facebook', $st_facebook);
-  $stmt->bindParam(':st_twitter', $st_twitter);
-  $stmt->bindParam(':st_instagram', $st_instagram);
-  $stmt->bindParam(':st_youtube', $st_youtube);
-
-  $stmt->execute();
-
-  $messageHandler->addMessage('Se actualizo de manera correcta', 'success');
-  header("Refresh:0");
+  $log->logAction($_SESSION['user_id'], 'Configuración', 'Configuración general actualizada.');
+  $messageHandler->success('Configuración actualizada correctamente.', 'toast');
+  header('Location: general.php');
   exit();
 }
 
-$querySelect = "SELECT * FROM settings";
-$settings    = $connect->query($querySelect)->fetch(PDO::FETCH_OBJ);
+$settings = $connect->query('SELECT * FROM settings LIMIT 1')->fetch(PDO::FETCH_OBJ);
 
 /* ========== Theme config ========= */
-$theme_title = "General";
-$theme_path  = "general";
-include BASE_DIR_ADMIN . "/views/settings/general.view.php";
+$theme_title = 'Configuración general';
+$theme_path  = 'general';
+include BASE_DIR_ADMIN . '/views/settings/general.view.php';
 /* ================================= */

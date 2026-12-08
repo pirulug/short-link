@@ -5,14 +5,15 @@
     <div class="row text-muted">
       <div class="col-6 text-start">
         <p class="mb-0">
-          <a class="text-muted" href="index.html"><strong><?= SITE_NAME ?></strong></a>
-          &copy;
-          <i>Admin dashboard</i>
+          <a class="text-muted" href="<?= SITE_URL_ADMIN ?>/controllers/dashboard.php"><strong><?= e(SITE_NAME) ?></strong></a>
+          &copy; <?= date('Y') ?>
+          <i>short-link</i>
         </p>
       </div>
       <div class="col-6 text-end">
         <p class="mb-0">
-          Designed By&nbsp;<a class="text-muted" href="http://github.com/pirulug" target="_blank">Pirulug</a></p>
+          Desarrollado por&nbsp;<a class="text-muted" href="https://github.com/pirulug" target="_blank" rel="noopener">Pirulug</a>
+        </p>
       </div>
     </div>
   </div>

@@ -1,28 +1,38 @@
 <?php
 
 class AntiXSS {
-  // Lista de patrones y reemplazos
-  private $patterns = [
-    '/<script\b[^>]*>(.*?)<\/script>/is'                => '', // Remover scripts
-    '/<iframe\b[^>]*>(.*?)<\/iframe>/is'                => '', // Remover iframes
-    '/<object\b[^>]*>(.*?)<\/object>/is'                => '', // Remover objects
-    '/<embed\b[^>]*>(.*?)<\/embed>/is'                  => '', // Remover embeds
-    '/<applet\b[^>]*>(.*?)<\/applet>/is'                => '', // Remover applets
-    '/<form\b[^>]*>(.*?)<\/form>/is'                    => '', // Remover forms
-    '/<img\b[^>]*src=["\']?javascript:[^"\']*["\']?/is' => '', // Remover img con javascript
-    '/<img\b[^>]*>/is'                                  => '', // Remover todas las imágenes (opcional, según necesidades)
+  /** @var array<string, string> */
+  private array $patterns = [
+    '/<script\b[^>]*>.*?<\/script>/is'                   => '',
+    '/<iframe\b[^>]*>.*?<\/iframe>/is'                   => '',
+    '/<object\b[^>]*>.*?<\/object>/is'                   => '',
+    '/<embed\b[^>]*>.*?<\/embed>/is'                     => '',
+    '/<applet\b[^>]*>.*?<\/applet>/is'                   => '',
+    '/<form\b[^>]*>.*?<\/form>/is'                       => '',
+    '/\son[a-z]+\s*=\s*(?:"[^"]*"|\'[^\']*\'|[^\s>]+)/i' => '',
+    '/javascript\s*:/i'                                  => '',
   ];
 
-  // Función principal para limpiar el contenido
-  public function clean($input) {
-    // Aplicar la función htmlspecialchars
-    $input = htmlspecialchars($input, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5, 'UTF-8');
-
-    // Aplicar los patrones de limpieza
-    foreach ($this->patterns as $pattern => $replacement) {
-      $input = preg_replace($pattern, $replacement, $input);
+  /**
+   * Limpia y escapa una cadena para prevenir XSS.
+   *
+   * @param mixed $input
+   * @return string
+   */
+  public function clean($input): string {
+    if ($input === null || is_array($input) || is_object($input)) {
+      return '';
     }
 
-    return $input;
+    $value = trim((string) $input);
+
+    foreach ($this->patterns as $pattern => $replacement) {
+      $cleaned = preg_replace($pattern, $replacement, $value);
+      if ($cleaned !== null) {
+        $value = $cleaned;
+      }
+    }
+
+    return htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5, 'UTF-8');
   }
 }

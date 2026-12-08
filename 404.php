@@ -1,10 +1,14 @@
 <?php
 
-require_once "core.php";
+require_once __DIR__ . '/core.php';
 
-if (isset($_SESSION['access_message'])) {
-  echo "<p>{$_SESSION['access_message']}</p>";
+http_response_code(404);
+
+$errorMessage = 'La página que buscas no existe o no tienes permisos para acceder.';
+if (!empty($_SESSION['access_message'])) {
+  $errorMessage = (string) $_SESSION['access_message'];
   unset($_SESSION['access_message']);
 }
 
-include "views/404.view.php";
+$pageTitle = 'Página no encontrada';
+include __DIR__ . '/views/404.view.php';

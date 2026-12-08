@@ -1,104 +1,159 @@
 <?php
+
 class MessageHandler {
+  private const ALLOWED_TYPES = [
+    'primary',
+    'secondary',
+    'success',
+    'danger',
+    'warning',
+    'info',
+    'light',
+    'dark',
+  ];
+
+  private const TOAST_COLORS = [
+    'info'      => 'linear-gradient(to right, #2193b0, #6dd5ed)',
+    'success'   => 'linear-gradient(to right, #00b09b, #96c93d)',
+    'danger'    => 'linear-gradient(to right, #ff5f6d, #ffc371)',
+    'warning'   => 'linear-gradient(to right, #f7b733, #fc4a1a)',
+    'primary'   => 'linear-gradient(to right, #3498db, #2980b9)',
+    'secondary' => 'linear-gradient(to right, #95a5a6, #7f8c8d)',
+    'light'     => 'linear-gradient(to right, #ecf0f1, #bdc3c7)',
+    'dark'      => 'linear-gradient(to right, #34495e, #2c3e50)',
+  ];
 
   public function __construct() {
-    if (session_status() == PHP_SESSION_NONE) {
+    if (session_status() === PHP_SESSION_NONE && !headers_sent()) {
       session_start();
     }
   }
 
-  // Agregar un mensaje con opción de tipo de notificación
-  public function addMessage($message, $type = 'success', $method = 'bootstrap') {
+  /**
+   * Agrega un mensaje de alerta Bootstrap o notificación Toastify.
+   */
+  public function addMessage(string $message, string $type = 'success', string $method = 'bootstrap'): void {
+    $safeType = $this->normalizeType($type);
+
     if ($method === 'toast') {
-      $this->addToast($message, $type);
+      $this->addToast($message, $safeType);
     } else {
-      $this->addBootstrapMessage($message, $type);
+      $this->addBootstrapMessage($message, $safeType);
     }
   }
 
-  // Agregar un mensaje de Bootstrap
-  private function addBootstrapMessage($message, $type) {
-    if (!isset($_SESSION['messages'])) {
+  public function success(string $message, string $method = 'bootstrap'): void {
+    $this->addMessage($message, 'success', $method);
+  }
+
+  public function error(string $message, string $method = 'bootstrap'): void {
+    $this->addMessage($message, 'danger', $method);
+  }
+
+  public function warning(string $message, string $method = 'bootstrap'): void {
+    $this->addMessage($message, 'warning', $method);
+  }
+
+  public function info(string $message, string $method = 'bootstrap'): void {
+    $this->addMessage($message, 'info', $method);
+  }
+
+  private function normalizeType(string $type): string {
+    return in_array($type, self::ALLOWED_TYPES, true) ? $type : 'info';
+  }
+
+  private function addBootstrapMessage(string $message, string $type): void {
+    if (!isset($_SESSION['messages']) || !is_array($_SESSION['messages'])) {
       $_SESSION['messages'] = [];
     }
     $_SESSION['messages'][] = ['message' => $message, 'type' => $type];
   }
 
-  // Agregar una notificación Toastify
-  private function addToast($message, $type) {
-    if (!isset($_SESSION['toasts'])) {
+  private function addToast(string $message, string $type): void {
+    if (!isset($_SESSION['toasts']) || !is_array($_SESSION['toasts'])) {
       $_SESSION['toasts'] = [];
     }
     $_SESSION['toasts'][] = ['message' => $message, 'type' => $type];
   }
 
-  // Mostrar los mensajes de Bootstrap
-  public function displayMessages() {
-    if (isset($_SESSION['messages']) && !empty($_SESSION['messages'])) {
-      $messages      = $_SESSION['messages'];
-      $messageGroups = [
-        'primary'   => [],
-        'secondary' => [],
-        'success'   => [],
-        'danger'    => [],
-        'warning'   => [],
-        'info'      => [],
-        'light'     => [],
-        'dark'      => [],
-      ];
-
-      // Clasificar mensajes por tipo
-      foreach ($messages as $msg) {
-        if (array_key_exists($msg['type'], $messageGroups)) {
-          $messageGroups[$msg['type']][] = $msg['message'];
-        } else {
-          $messageGroups['success'][] = $msg['message'];
-        }
-      }
-
-      // Mostrar los mensajes por tipo
-      foreach ($messageGroups as $type => $msgs) {
-        if (!empty($msgs)) {
-          echo "<div class='alert alert-$type alert-dismissible fade show' role='alert'><ul class='mb-0'>";
-          foreach ($msgs as $message) {
-            echo "<li>$message</li>";
-          }
-          echo "</ul>
-          <button type=\"button\" class=\"btn-close\" data-bs-dismiss=\"alert\" aria-label=\"Close\"></button>
-          </div>";
-        }
-      }
-
-      unset($_SESSION['messages']);
+  /**
+   * Renderiza los mensajes agrupados como alertas de Bootstrap.
+   */
+  public function displayMessages(): void {
+    if (empty($_SESSION['messages']) || !is_array($_SESSION['messages'])) {
+      return;
     }
+
+    $messageGroups = array_fill_keys(self::ALLOWED_TYPES, []);
+
+    foreach ($_SESSION['messages'] as $msg) {
+      $type = $this->normalizeType((string) ($msg['type'] ?? 'info'));
+      $text = (string) ($msg['message'] ?? '');
+      if ($text !== '') {
+        $messageGroups[$type][] = $text;
+      }
+    }
+
+    foreach ($messageGroups as $type => $msgs) {
+      if (empty($msgs)) {
+        continue;
+      }
+
+      $safeType = htmlspecialchars($type, ENT_QUOTES, 'UTF-8');
+      echo "<div class=\"alert alert-{$safeType} alert-dismissible fade show\" role=\"alert\">";
+      if (count($msgs) === 1) {
+        echo htmlspecialchars($msgs[0], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+      } else {
+        echo '<ul class="mb-0">';
+        foreach ($msgs as $message) {
+          echo '<li>' . htmlspecialchars($message, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '</li>';
+        }
+        echo '</ul>';
+      }
+      echo '<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>';
+      echo '</div>';
+    }
+
+    unset($_SESSION['messages']);
   }
 
-  // Mostrar las notificaciones Toastify
-  public function displayToasts() {
-    if (isset($_SESSION['toasts']) && !empty($_SESSION['toasts'])) {
-      echo "<script>";
-      foreach ($_SESSION['toasts'] as $toast) {
-        $bgColor = $this->getBackgroundColor($toast['type']);
-        echo "Toastify({
-                text: \"{$toast['message']}\",
-                close: true,
-                duration: 3000,
-                style: {
-                  background: \"$bgColor\",
-                }
-              }).showToast();";
-      }
-      echo "</script>";
-
-      unset($_SESSION['toasts']);
+  /**
+   * Renderiza las notificaciones Toastify escapando de forma segura para JS.
+   */
+  public function displayToasts(): void {
+    if (empty($_SESSION['toasts']) || !is_array($_SESSION['toasts'])) {
+      return;
     }
+
+    echo "<script>\n";
+    echo "document.addEventListener('DOMContentLoaded', function() {\n";
+    echo "  if (typeof Toastify !== 'function') return;\n";
+    foreach ($_SESSION['toasts'] as $toast) {
+      $type    = $this->normalizeType((string) ($toast['type'] ?? 'info'));
+      $bgColor = $this->getBackgroundColor($type);
+      $payload = json_encode([
+        'text'     => (string) ($toast['message'] ?? ''),
+        'close'    => true,
+        'duration' => 3500,
+        'gravity'  => 'top',
+        'position' => 'right',
+        'style'    => ['background' => $bgColor],
+      ], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE);
+
+      if ($payload !== false) {
+        echo "  Toastify({$payload}).showToast();\n";
+      }
+    }
+    echo "});\n";
+    echo "</script>\n";
+
+    unset($_SESSION['toasts']);
   }
 
-  // Verificar si existen mensajes de un tipo específico
-  public function hasMessagesOfType($type = 'danger') {
-    if (isset($_SESSION['messages'])) {
+  public function hasMessagesOfType(string $type = 'danger'): bool {
+    if (!empty($_SESSION['messages']) && is_array($_SESSION['messages'])) {
       foreach ($_SESSION['messages'] as $msg) {
-        if ($msg['type'] == $type) {
+        if (($msg['type'] ?? '') === $type) {
           return true;
         }
       }
@@ -106,90 +161,19 @@ class MessageHandler {
     return false;
   }
 
-  // Verificar si existen mensajes
-  public function hasMessages() {
-    return isset($_SESSION['messages']) && !empty($_SESSION['messages']);
+  public function hasMessages(): bool {
+    return !empty($_SESSION['messages']);
   }
 
+  public function hasToasts(): bool {
+    return !empty($_SESSION['toasts']);
+  }
 
-  // Obtener el color de fondo basado en el tipo de Toastify
-  private function getBackgroundColor($type) {
-    $colors = [
-      'info'      => 'linear-gradient(to right, #00b09b, #96c93d)',
-      'success'   => 'linear-gradient(to right, #00b09b, #96c93d)',
-      'danger'    => 'linear-gradient(to right, #ff5f6d, #ffc371)',
-      'warning'   => 'linear-gradient(to right, #f7b733, #fc4a1a)',
-      'primary'   => 'linear-gradient(to right, #3498db, #2980b9)',
-      'secondary' => 'linear-gradient(to right, #95a5a6, #7f8c8d)',
-      'light'     => 'linear-gradient(to right, #ecf0f1, #bdc3c7)',
-      'dark'      => 'linear-gradient(to right, #34495e, #2c3e50)',
-    ];
+  public function clear(): void {
+    unset($_SESSION['messages'], $_SESSION['toasts']);
+  }
 
-    return $colors[$type] ?? $colors['info'];
+  private function getBackgroundColor(string $type): string {
+    return self::TOAST_COLORS[$type] ?? self::TOAST_COLORS['info'];
   }
 }
-
-
-// Modo de uso
-
-// $messageHandler = new MessageHandler();
-
-// Agregar mensajes de Bootstrap
-/* $messageHandler->addMessage("Este es un mensaje de alerta primaria", "primary", "bootstrap");
-$messageHandler->addMessage("Este es un mensaje de alerta secundaria", "secondary", "bootstrap");
-$messageHandler->addMessage("Este es un mensaje de alerta de éxito", "success", "bootstrap");
-$messageHandler->addMessage("Este es un mensaje de alerta de peligro", "danger", "bootstrap");
-$messageHandler->addMessage("Este es un mensaje de alerta de advertencia", "warning", "bootstrap");
-$messageHandler->addMessage("Este es un mensaje de alerta informativa", "info", "bootstrap");
-$messageHandler->addMessage("Este es un mensaje de alerta ligera", "light", "bootstrap");
-$messageHandler->addMessage("Este es un mensaje de alerta oscura", "dark", "bootstrap"); */
-
-// Agregar notificaciones Toastify
-/* $messageHandler->addMessage("Este es un Toastify de información", "info", "toast");
-$messageHandler->addMessage("Este es un Toastify de éxito", "success", "toast");
-$messageHandler->addMessage("Este es un Toastify de peligro", "danger", "toast");
-$messageHandler->addMessage("Este es un Toastify de advertencia", "warning", "toast");
-$messageHandler->addMessage("Este es un Toastify de primaria", "primary", "toast");
-$messageHandler->addMessage("Este es un Toastify de secundaria", "secondary", "toast");
-$messageHandler->addMessage("Este es un Toastify de ligera", "light", "toast");
-$messageHandler->addMessage("Este es un Toastify de oscura", "dark", "toast"); */
-
-// Verificar y realizar acciones según el tipo de mensaje
-/* if ($messageHandler->hasMessagesOfType('danger')) {
-  echo "<p>Hay mensajes de tipo 'danger' en la sesión.</p>";
-}
-
-if ($messageHandler->hasMessagesOfType('success')) {
-  echo "<p>Hay mensajes de tipo 'success' en la sesión.</p>";
-}
-
-if ($messageHandler->hasMessagesOfType('warning')) {
-  echo "<p>Hay mensajes de tipo 'warning' en la sesión.</p>";
-}
-
-if ($messageHandler->hasMessagesOfType('info')) {
-  echo "<p>Hay mensajes de tipo 'info' en la sesión.</p>";
-}
-
-if ($messageHandler->hasMessagesOfType('primary')) {
-  echo "<p>Hay mensajes de tipo 'primary' en la sesión.</p>";
-}
-
-if ($messageHandler->hasMessagesOfType('secondary')) {
-  echo "<p>Hay mensajes de tipo 'secondary' en la sesión.</p>";
-}
-
-if ($messageHandler->hasMessagesOfType('light')) {
-  echo "<p>Hay mensajes de tipo 'light' en la sesión.</p>";
-}
-
-if ($messageHandler->hasMessagesOfType('dark')) {
-  echo "<p>Hay mensajes de tipo 'dark' en la sesión.</p>";
-} */
-
-// Mostrar los mensajes de Bootstrap
-// $messageHandler->displayMessages();
-
-// Mostrar las notificaciones Toastify
-// $messageHandler->displayToasts();
-
